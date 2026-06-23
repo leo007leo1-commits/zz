@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>전국 보세 의류 상권 지도 v2</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Apple SD Gothic Neo','Malgun Gothic',sans-serif;background:#f4f4f0;color:#1a1a1a;font-size:14px}
+header{background:#111;color:#fff;padding:18px 24px 14px}
+header h1{font-size:17px;font-weight:600;margin-bottom:3px}
+header p{font-size:11px;color:#888}
+.toolbar{background:#fff;border-bottom:1px solid #e5e5e0;padding:10px 20px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;position:sticky;top:0;z-index:100;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+.tl{font-size:10px;color:#aaa;margin-right:2px;white-space:nowrap}
+.fb{padding:4px 11px;border-radius:16px;border:1px solid #ddd;background:#fff;color:#555;cursor:pointer;font-size:12px;transition:all .12s;white-space:nowrap}
+.fb:hover{border-color:#999;color:#111}
+.fb.on{background:#111;color:#fff;border-color:#111}
+.sep{width:1px;height:20px;background:#e5e5e0;margin:0 4px}
+.sort-wrap{display:flex;align-items:center;gap:6px;margin-left:auto}
+.sort-wrap select{font-size:12px;border:1px solid #ddd;border-radius:6px;padding:4px 8px;background:#fff;color:#444;cursor:pointer}
+.stats{padding:8px 20px 0;font-size:11px;color:#999;display:flex;gap:16px}
+.stats span{color:#555}
+.region-block{padding:0 14px 20px}
+.rtitle{font-size:10px;font-weight:600;color:#999;letter-spacing:.07em;text-transform:uppercase;padding:16px 6px 8px;border-bottom:1px solid #e8e8e4;display:flex;align-items:center;gap:8px}
+.rtitle em{font-style:normal;color:#bbb;font-weight:400}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:9px;padding-top:9px}
+.card{background:#fff;border-radius:10px;border:1px solid #e8e8e4;overflow:hidden;transition:box-shadow .15s,opacity .2s;position:relative}
+.card:hover{box-shadow:0 2px 10px rgba(0,0,0,.07)}
+.card.hot{border-color:#c8b49a}
+.card.done{opacity:.35}
+.card.done .card-inner{text-decoration:line-through;color:#bbb}
+/* priority badge */
+.pri{position:absolute;top:10px;right:10px;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;flex-shrink:0}
+.pri-1{background:#e74c3c}
+.pri-2{background:#e67e22}
+.pri-3{background:#2ecc71}
+.pri-4{background:#95a5a6}
+.pri-5{background:#bdc3c7}
+.ched{position:absolute;top:10px;left:10px;width:16px;height:16px;cursor:pointer;accent-color:#111}
+.card-header{padding:12px 42px 9px 32px;border-bottom:1px solid #f0f0ec}
+.card-name{font-size:13px;font-weight:600;color:#111;margin-bottom:2px;line-height:1.3}
+.card-loc{font-size:11px;color:#aaa}
+.tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px}
+.tag{padding:2px 7px;border-radius:9px;font-size:10px}
+.tw{background:#fce7f3;color:#9d174d}
+.tm{background:#dbeafe;color:#1e40af}
+.tb{background:#d1fae5;color:#065f46}
+.th{background:#fef3c7;color:#92400e}
+.tp{background:#ede9fe;color:#5b21b6}
+.card-body{padding:10px 14px 12px}
+.card-desc{font-size:12px;color:#666;line-height:1.6;margin-bottom:9px}
+.shops-title{font-size:10px;font-weight:600;color:#bbb;letter-spacing:.05em;text-transform:uppercase;margin-bottom:6px}
+.shop-row{display:flex;align-items:flex-start;gap:7px;margin-bottom:6px}
+.sdot{width:5px;height:5px;border-radius:50%;background:#d1d5db;margin-top:4px;flex-shrink:0}
+.sinfo{}
+.sname{font-size:12px;font-weight:600;color:#222;margin-bottom:1px}
+.saddr{font-size:11px;color:#bbb}
+.mlink{display:inline-flex;align-items:center;gap:3px;margin-top:3px;font-size:10px;color:#3b82f6;text-decoration:none;padding:2px 6px;border:1px solid #bfdbfe;border-radius:4px;background:#eff6ff}
+.mlink:hover{background:#dbeafe}
+.streets{margin-top:8px;display:flex;flex-wrap:wrap;gap:3px}
+.stag{font-size:10px;color:#aaa;background:#f5f5f0;border:1px solid #e8e8e4;border-radius:3px;padding:2px 6px}
+.note{font-size:11px;color:#bbb;border-left:2px solid #e5e5e0;padding-left:7px;margin-top:7px;line-height:1.5}
+.empty{padding:48px;text-align:center;color:#bbb;font-size:13px}
+.del-done{display:flex;gap:8px;margin-left:8px}
+.del-done button{font-size:11px;padding:3px 8px;border-radius:5px;border:1px solid #ddd;background:#fff;cursor:pointer;color:#666}
+.del-done button:hover{background:#f5f5f0}
+@media(max-width:600px){.grid{grid-template-columns:1fr}.toolbar{padding:8px 12px}.sort-wrap{margin-left:0;width:100%}}
+</style>
+</head>
+<body>
+<header>
+  <h1>전국 보세 의류 상권 지도</h1>
+  <p>순수 보세 옷가게 밀집 상권 · 실제 상호+주소 포함 · 우선순위/정렬/체크 삭제 기능</p>
+</header>
+
+<div class="toolbar" id="tb">
+  <span class="tl">지역</span>
+  <button class="fb on" onclick="flt('all',this)">전체</button>
+  <button class="fb" onclick="flt('서울',this)">서울</button>
+  <button class="fb" onclick="flt('경인',this)">경인</button>
+  <button class="fb" onclick="flt('경기',this)">경기</button>
+  <button class="fb" onclick="flt('충청',this)">충청</button>
+  <button class="fb" onclick="flt('영남',this)">영남</button>
+  <button class="fb" onclick="flt('호남',this)">호남</button>
+  <div class="sep"></div>
+  <button class="fb" onclick="flt('여성',this)">여성우세</button>
+  <button class="fb" onclick="flt('남성',this)">남성우세</button>
+  <button class="fb" onclick="flt('핵심',this)">⭐핵심</button>
+  <div class="del-done">
+    <button onclick="deleteDone()">✓ 체크 항목 삭제</button>
+    <button onclick="restoreAll()">전체 복원</button>
+  </div>
+  <div class="sort-wrap">
+    <span class="tl">정렬</span>
+    <select onchange="resort(this.value)">
+      <option value="priority">우선순위순</option>
+      <option value="region">지역순</option>
+      <option value="gender_w">여성우세 먼저</option>
+      <option value="gender_m">남성우세 먼저</option>
+      <option value="name">상권명 가나다</option>
+    </select>
+  </div>
+</div>
+<div class="stats" id="stats"></div>
+<div id="main"></div>
+
+<script>
+// 우선순위 산정 기준
+// P1(빨강): 점포수 많음 + 현재 활성 + 남녀 모두 + 수도권/광역시 핵심
+// P2(주황): 광역시 주요 상권, 활성도 중간 이상
+// P3(초록): 지방 중소도시 핵심, 또는 서울 비핵심 상권
+// P4(회색): 쇠락/소규모 주의 필요
+// P5(연회색): 지방 소규모, 방문 효율 낮음
+
+const D=[
+  // ===== 서울 =====
+  {r:'서울',n:'홍대 어울마당로',sub:'서울 마포구',g:'b',hot:true,pri:1,
+   desc:'서울 최대 보세 밀집. 4층 건물 통보세, 지하보세 다수. 10~30대 남녀 모두.',
+   shops:[
+     {n:'엠플레이그라운드 홍대2호점',a:'마포구 어울마당로 94',q:'엠플레이그라운드 홍대2호점'},
+     {n:'엠플레이그라운드 홍대3호점',a:'마포구 어울마당로 132',q:'엠플레이그라운드 홍대3호점'},
+     {n:'반셀 홍대1호점',a:'마포구 홍익로6길 34 지하1~2층',q:'반셀 홍대'},
+     {n:'반셀 홍대2호점',a:'마포구 홍익로3길 15 1층',q:'반셀 홍대2호점'},
+     {n:'코앤클로 홍대',a:'마포구 홍익로3길 20 1층',q:'코앤클로 홍대'},
+   ],
+   streets:['어울마당로','홍익로','와우산로'],
+   note:'반셀 3호점(와우산로23길52)도 운영 중. 연중무휴 야간 영업'},
+
+  {r:'서울',n:'명동 지하상가·명동길',sub:'서울 중구',g:'w',hot:true,pri:1,
+   desc:'명동역 지하상가+명동길 보세 다수. 관광객+20~30대 여성 중심.',
+   shops:[
+     {n:'반셀 명동점',a:'중구 명동10길 3-1 1층',q:'반셀 명동점'},
+     {n:'명동 지하상가 의류구역',a:'중구 명동역 지하',q:'명동지하상가 의류'},
+   ],
+   streets:['명동길','명동10길','명동역 지하'],
+   note:'관광객 대상 가격대 약간 높음'},
+
+  {r:'서울',n:'고속터미널 고투몰',sub:'서울 서초구 반포동',g:'w',hot:true,pri:1,
+   desc:'강남 최대 지하 보세 쇼핑몰. 수백 개 점포. 여성복 압도적.',
+   shops:[
+     {n:'고투몰 전체 (의류 구역)',a:'서초구 신반포로 194 지하',q:'고속터미널 고투몰'},
+     {n:'고속터미널 의류도매상가',a:'서초구 신반포로 194 (6~8층)',q:'고속터미널 의류도매상가'},
+   ],
+   streets:['고투몰 지하','의류도매상가 6~8층'],
+   note:'반포역·고속터미널역 직결. 여성 30~40대 중심'},
+
+  {r:'서울',n:'동대문 소매 상가',sub:'서울 중구',g:'b',hot:true,pri:2,
+   desc:'밀리오레·두타몰 인근 보세 소매. 도매 기반 가성비 보세.',
+   shops:[
+     {n:'밀리오레 인근 로드샵',a:'중구 을지로43길 일대',q:'동대문 밀리오레 보세'},
+     {n:'헬로APM 주변',a:'중구 을지로 일대',q:'동대문 헬로apm 의류'},
+   ],
+   streets:['을지로43길','동대문'],
+   note:'두타몰·현대아울렛 인근 소규모 로드샵 위주. 소매 침체 중이나 잔존'},
+
+  {r:'서울',n:'성신여대 하나로 거리',sub:'서울 성북구 동소문로22길',g:'w',hot:false,pri:2,
+   desc:'성신여대입구역 1번 출구~보문로34길. 수입 보세·고퀄 보세 중심.',
+   shops:[
+     {n:'Better232',a:'성북구 보문로34가길 2',q:'Better232 성신여대'},
+     {n:'낭룩',a:'성북구 보문로34길 63 우측건물',q:'낭룩 성신여대'},
+     {n:'구시빌즈(Gusibilz)',a:'동소문로22길 하나로거리',q:'구시빌즈 성신여대'},
+   ],
+   streets:['동소문로22길','보문로34길'],
+   note:'SNS 병행 운영 보세 다수. 여대+고교 배후 탄탄'},
+
+  {r:'서울',n:'이대 옷가게 골목',sub:'서울 서대문구 대현동',g:'w',hot:false,pri:3,
+   desc:'이화여대 7길~3길 여성 보세 특화. \'이대 옷가게 사거리\' 불림.',
+   shops:[
+     {n:'바람난 고양이',a:'서대문구 이화여대7길 일대',q:'바람난고양이 이대'},
+   ],
+   streets:['이화여대7길','이화여대3길'],
+   note:'코로나 이후 공실 증가. 방문 전 확인 권장'},
+
+  {r:'서울',n:'건대입구 상권',sub:'서울 광진구 자양동',g:'b',hot:false,pri:3,
+   desc:'2030 상권. 스트릿·캐주얼 보세 남녀 혼합.',
+   shops:[
+     {n:'건대 보세 로드샵가',a:'광진구 아차산로 일대',q:'건대입구 보세 의류'},
+   ],
+   streets:['능동로','아차산로'],
+   note:'홍대 대안 상권. 소규모 보세 증가 추세'},
+
+  {r:'서울',n:'노원 상계동 상권',sub:'서울 노원구',g:'b',hot:false,pri:3,
+   desc:'아파트 대단지 배후. 중고등학생·20대 타깃 보세.',
+   shops:[
+     {n:'노원 보세 의류거리',a:'노원구 노원로 일대',q:'노원 보세 옷가게'},
+   ],
+   streets:['노원로','상계로'],
+   note:'롯데백화점 노원점 주변 집중'},
+
+  {r:'서울',n:'영등포 지하상가',sub:'서울 영등포구',g:'b',hot:false,pri:3,
+   desc:'지하상가 의류 점포 다수. 넓은 연령대.',
+   shops:[
+     {n:'영등포 지하상가 의류구역',a:'영등포구 영등포로 일대',q:'영등포 지하상가 의류'},
+   ],
+   streets:['영등포로','경인로'],
+   note:'타임스퀘어 개장 이후 정비됐으나 보세 지하 유지'},
+
+  {r:'서울',n:'청량리·경희대 상권',sub:'서울 동대문구',g:'b',hot:false,pri:3,
+   desc:'경희대·한국외대 인근. 광역 교통허브 유동인구.',
+   shops:[
+     {n:'청량리 보세 거리',a:'동대문구 왕산로·경희대로 일대',q:'청량리 보세 의류'},
+   ],
+   streets:['경희대로','왕산로'],
+   note:'KTX 청량리역 인근 배후 수요 풍부'},
+
+  {r:'서울',n:'혜화 대학로 이면',sub:'서울 종로구 혜화동',g:'w',hot:false,pri:4,
+   desc:'공연 상권 이면 골목 여성 보세 소규모 점포.',
+   shops:[
+     {n:'혜화 이면 보세거리',a:'종로구 낙산공원길·대학로11길',q:'혜화 보세 옷가게'},
+   ],
+   streets:['낙산공원길','대학로11길'],
+   note:'메인 대학로보다 이면 골목 집중. 규모 소'},
+
+  {r:'서울',n:'신림 순대골목 인근',sub:'서울 관악구',g:'b',hot:false,pri:4,
+   desc:'대학가+주거 복합. 가성비 소규모 보세.',
+   shops:[
+     {n:'신림 보세 로드샵',a:'관악구 남부순환로176길',q:'신림 보세 의류'},
+   ],
+   streets:['신림로','남부순환로176길'],
+   note:'가성비 위주. 규모 소'},
+
+  {r:'서울',n:'강남역 주변',sub:'서울 강남구',g:'w',hot:false,pri:4,
+   desc:'강남역 지하·이면 골목 여성 보세 산재. 임대료 높아 소규모화.',
+   shops:[
+     {n:'강남 보세 로드샵',a:'강남구 강남대로 인근',q:'강남역 보세 옷가게'},
+   ],
+   streets:['강남대로','테헤란로'],
+   note:'임대료 높아 점포 유지 어려움'},
+
+  // ===== 경인 =====
+  {r:'경인',n:'부평 지하상가(무도몰)',sub:'인천 부평구 부평역',g:'b',hot:true,pri:1,
+   desc:'세계 최대 지하상가 1,400여 점포. 60%이상 의류. 젊은 층 남녀 타깃.',
+   shops:[
+     {n:'부평 무도몰 (A~D동)',a:'부평구 부평대로 69 지하',q:'부평 지하상가 무도몰'},
+     {n:'위플래쉬(빅사이즈)',a:'부평역 지하상가 D동 45호',q:'위플래쉬 부평지하상가'},
+     {n:'부평쇼핑몰',a:'부평구 광장로 16',q:'부평쇼핑몰 의류'},
+   ],
+   streets:['A~D동 전구간'],
+   note:'★ 현재 타깃 상권. 무도몰+부평쇼핑몰+부평중앙지하상가 인접'},
+
+  {r:'경인',n:'부평 문화의 거리',sub:'인천 부평구',g:'w',hot:false,pri:2,
+   desc:'지상 보세 옷가게 밀집. 지하상가 연계. 여성복 우세.',
+   shops:[
+     {n:'부평 문화의거리 보세',a:'부평구 부평문화로 일대',q:'부평 문화의거리 옷가게'},
+   ],
+   streets:['부평문화로'],
+   note:'지하상가 대비 트렌디한 여성 보세 多'},
+
+  {r:'경인',n:'동인천 신포동',sub:'인천 중구 신포동',g:'w',hot:false,pri:4,
+   desc:'구도심 보세. 중장년 여성 고객 비중 높음.',
+   shops:[
+     {n:'신포 인근 보세거리',a:'인천 중구 신포로 일대',q:'동인천 신포동 의류'},
+   ],
+   streets:['신포로','중앙로'],
+   note:'쇠락 추세. 점포 현황 사전 확인 권장'},
+
+  {r:'경인',n:'주안 지하상가',sub:'인천 미추홀구 주안역',g:'b',hot:false,pri:3,
+   desc:'부평보다 덜 복잡. 보세 의류 중심.',
+   shops:[
+     {n:'주안 지하상가',a:'인천 미추홀구 주안역 지하',q:'주안역 지하상가 의류'},
+   ],
+   streets:['주안역 지하'],
+   note:'현지인 추천 대안 지하상가'},
+
+  // ===== 경기 =====
+  {r:'경기',n:'수원 남문패션1번가',sub:'경기 수원시 팔달구',g:'b',hot:true,pri:2,
+   desc:'팔달문 주변 9개 시장. 남문패션1번가 의류 집중. 남녀 혼합.',
+   shops:[
+     {n:'남문패션1번가시장',a:'수원시 팔달구 팔달로3가',q:'수원 남문패션1번가'},
+     {n:'남문 로데오거리',a:'수원시 팔달구 행궁로 일대',q:'수원 남문 로데오'},
+   ],
+   streets:['팔달로','행궁로','남문로데오거리'],
+   note:'과거 경기 남부 최대 의류 상권. 쇠락 중이나 점포 잔존'},
+
+  {r:'경기',n:'수원역 로데오거리',sub:'경기 수원시',g:'b',hot:false,pri:3,
+   desc:'수원역 향교로·매산로 보세 밀집.',
+   shops:[
+     {n:'원트 수원로데오점',a:'수원역 인근 향교로 일대',q:'원트 수원로데오'},
+   ],
+   streets:['향교로','매산로'],
+   note:'AK플라자 배후 유동인구 확보'},
+
+  {r:'경기',n:'안양 범계·평촌',sub:'경기 안양시 동안구',g:'b',hot:false,pri:3,
+   desc:'범계역 인근 보세. 안양지하상가 여성의류 다수.',
+   shops:[
+     {n:'안양 지하상가 의류구역',a:'안양시 동안구 범계역 일대',q:'안양 지하상가 의류'},
+   ],
+   streets:['범계역','평촌대로'],
+   note:'1번국도 배후 광역 수요'},
+
+  {r:'경기',n:'일산 라페스타 인근',sub:'경기 고양시 일산동구',g:'w',hot:false,pri:4,
+   desc:'신도시 20~30대 여성 보세 로드샵.',
+   shops:[
+     {n:'일산 라페스타 인근 보세',a:'고양시 일산동구 강촌로 일대',q:'일산 라페스타 옷가게'},
+   ],
+   streets:['강촌로','중앙로'],
+   note:'라페스타·웨스턴돔 주변 골목 위주'},
+
+  // ===== 충청 =====
+  {r:'충청',n:'대전 은행동 지하상가',sub:'대전 중구 은행동',g:'b',hot:true,pri:1,
+   desc:'중부권 최대 지하상가 600여 점포. 보세 의류 비율 높음. 으능정이 연결.',
+   shops:[
+     {n:'썸씽(SOMETHING)',a:'대전 중구 대흥동 146-1',q:'썸씽 대전 은행동'},
+     {n:'대전 중앙로 지하상가',a:'대전 중구 은행동 216',q:'대전 중앙로 지하상가 의류'},
+     {n:'남성 보세 의류',a:'대전 중구 은행동 168-2',q:'대전 은행동 남자 옷가게'},
+     {n:'토마토앤비',a:'대전 중구 은행동 143-1 지하1층',q:'토마토앤비 대전'},
+     {n:'은행동 보세거리',a:'대전 중구 은행동 65-30 2층 (그런지룩)',q:'대전 은행동 보세 스트릿'},
+   ],
+   streets:['중앙로 지하','은행동','으능정이거리'],
+   note:'석환 대표님 직접 방문 완료. 남성복 포함 남녀 혼합'},
+
+  {r:'충청',n:'대전 둔산동',sub:'대전 서구 둔산동',g:'w',hot:false,pri:3,
+   desc:'갤러리아 인근 여성 보세 로드샵.',
+   shops:[
+     {n:'둔산동 보세거리',a:'대전 서구 둔산동 1281',q:'대전 둔산동 보세 의류'},
+   ],
+   streets:['둔산대로'],
+   note:'은행동보다 가격대 약간 높은 세미 보세'},
+
+  {r:'충청',n:'대전 유성 궁동 로데오',sub:'대전 유성구 궁동',g:'b',hot:false,pri:3,
+   desc:'충남대·KAIST 대학가 보세. 20~30대 가성비.',
+   shops:[
+     {n:'스튜디오델마',a:'대전 유성구 궁동 422-7 1층',q:'스튜디오델마 대전 궁동'},
+     {n:'궁동 로데오거리 보세',a:'대전 유성구 궁동 일대',q:'대전 궁동 로데오 의류'},
+   ],
+   streets:['궁동로데오거리'],
+   note:'대학가 가성비 위주. 연령층 낮음'},
+
+  {r:'충청',n:'청주 성안길',sub:'충북 청주시 상당구',g:'b',hot:true,pri:2,
+   desc:'충북 최대 보세. 성안길+청주중앙지하상가. 남녀 혼합.',
+   shops:[
+     {n:'셀르아(Sellea)',a:'청주시 상당구 상당로 109',q:'셀르아 청주 성안길'},
+     {n:'유메이(U:MEI)',a:'청주 성안길 일대 (Since 2015)',q:'유메이 청주남자옷가게'},
+     {n:'청주 중앙지하상가',a:'청주시 상당구 성안길',q:'청주 중앙지하상가 의류'},
+   ],
+   streets:['성안길','상당로'],
+   note:'수입 보세·SNS 운영 매장 다수. 남성복 전문(유메이) 주목'},
+
+  {r:'충청',n:'천안 신부동',sub:'충남 천안시 동남구',g:'b',hot:false,pri:3,
+   desc:'천안 최대 도심. 남성복 포함 남녀 혼합.',
+   shops:[
+     {n:'원트 천안점',a:'천안시 동남구 신부동',q:'원트 천안 신부동'},
+     {n:'아웃핏(남성 보세)',a:'천안시 동남구 신부동',q:'아웃핏 천안 신부동'},
+     {n:'일미리(24시 무인)',a:'천안시 동남구 먹거리8길 4 (신부동 3호점)',q:'일미리 천안 신부동'},
+   ],
+   streets:['신부동','두정동','불당동'],
+   note:'두정동·불당동까지 확장. 남성 보세 가게 존재'},
+
+  // ===== 영남 =====
+  {r:'영남',n:'부산 서면 지하상가',sub:'부산 부산진구 서면역',g:'b',hot:true,pri:1,
+   desc:'부산 1번 패션 상권. 300여 점포 60%+ 의류.',
+   shops:[
+     {n:'남녀공학 서면',a:'부산진구 중앙대로702번길 43 1층',q:'남녀공학 서면'},
+     {n:'피플(PEOFUL) 부산점',a:'부산진구 부전동 170-51 1층',q:'피플 부산 서면'},
+     {n:'서면 지하상가(서면몰)',a:'부산진구 중앙대로 737 지하',q:'서면지하상가'},
+     {n:'코앤클로 서면',a:'부산 서면 일대',q:'코앤클로 서면'},
+   ],
+   streets:['서면몰','부전몰'],
+   note:'서면몰(젊은층)/부전몰(중장년) 구분. 모두 방문 권장'},
+
+  {r:'영남',n:'부산 광복로 패션거리',sub:'부산 중구 남포동',g:'w',hot:true,pri:2,
+   desc:'부산 최대 패션거리. 여성복 우세.',
+   shops:[
+     {n:'광복로 패션거리 보세',a:'부산 중구 광복로 일대',q:'부산 광복로 패션거리'},
+     {n:'남포 지하상가',a:'부산 중구 남포동 지하',q:'남포동 지하상가 의류'},
+   ],
+   streets:['광복로','남포동'],
+   note:'남포역 3번 출구 도보 5분'},
+
+  {r:'영남',n:'대구 동성로 이면골목',sub:'대구 중구 동성로',g:'b',hot:true,pri:2,
+   desc:'로데오·야시골목 이면 보세 특화. 중앙로역~반월당역.',
+   shops:[
+     {n:'비밀정원 대구동성로점',a:'대구 중구 동성로3길 64 1층',q:'비밀정원 대구 동성로'},
+     {n:'미앤느(Mienne)',a:'대구 중구 동성로3길 15',q:'미앤느 대구 동성로'},
+     {n:'이너프(inouf)',a:'대구 중구 동성로2길 11',q:'이너프 대구 동성로'},
+     {n:'버튼(Button)',a:'대구 중구 동성로5길 26',q:'버튼 대구 동성로'},
+     {n:'애니원모어',a:'대구 중구 동성로5길 38',q:'애니원모어 대구 동성로'},
+   ],
+   streets:['로데오거리','야시골목','동성로'],
+   note:'최근 공실 증가 주의. 비밀정원(연중무휴 10~23시) 남녀 모두'},
+
+  {r:'영남',n:'전주 객사길',sub:'전북 전주시 완산구',g:'b',hot:true,pri:2,
+   desc:'전주 패션 1번지. 남성+여성+보세 혼합. 10~20대 집중.',
+   shops:[
+     {n:'넘버117(여성)',a:'전주시 완산구 전주객사4길 9',q:'넘버117 전주 객사'},
+     {n:'호룸(남성 보세)',a:'전주시 완산구 전주객사4길 57',q:'호룸 전주 객사'},
+     {n:'슈아브',a:'전주시 완산구 전주객사3길 46-21',q:'슈아브 전주 객사'},
+     {n:'SSAN(남성 바지 전문)',a:'전주시 완산구 전주객사5길 16 1층',q:'SSAN 전주 객사'},
+   ],
+   streets:['객사3길','객사4길','객사5길'],
+   note:'호남권이나 영남 인접. 전북 전역 배후 수요'},
+
+  {r:'영남',n:'창원 상남동',sub:'경남 창원시 성산구',g:'w',hot:false,pri:3,
+   desc:'창원 최대 상권. 여성 보세 로드샵+합성동 지하상가.',
+   shops:[
+     {n:'뉴에언니',a:'창원 성산구 용호동 50-12 1층',q:'뉴에언니 창원 상남동'},
+     {n:'피플(PEOFUL) 창원점',a:'창원시 성산구 마디미로9번길 3 1층',q:'피플 창원'},
+     {n:'구비(Gub) 상남점',a:'창원 상남동 (1층 남성50평/2층 여성100평)',q:'구비 창원 상남동'},
+   ],
+   streets:['상남로','용호동'],
+   note:'합성동 지하상가에도 의류 점포 다수'},
+
+  {r:'영남',n:'울산 성남동 보세거리',sub:'울산 중구 성남동',g:'b',hot:false,pri:3,
+   desc:'울산 구도심 보세. 젊음의거리 중심.',
+   shops:[
+     {n:'모니터(MONITOR)',a:'울산 중구 성남동 젊음의거리 30-3',q:'모니터 울산 성남동'},
+     {n:'피플(PEOFUL) 울산점',a:'울산 중구 젊음의거리 72 1~2층',q:'피플 울산'},
+     {n:'더블에이치(DoubleH)',a:'울산 중구 젊음의거리 68 2층',q:'더블에이치 울산 성남동'},
+   ],
+   streets:['젊음의거리','보세거리'],
+   note:'120평 대형 매장(더블에이치) 여성 중심. 모니터는 남녀 혼합'},
+
+  {r:'영남',n:'진주 대안동',sub:'경남 진주시',g:'w',hot:false,pri:4,
+   desc:'진주 중심 보세 상권. 여성 우세.',
+   shops:[
+     {n:'피플(PEOFUL) 진주점',a:'경남 진주시 대안동 19-8 1층',q:'피플 진주'},
+   ],
+   streets:['대안동'],
+   note:'중소도시 규모. 피플 멀티점 활용'},
+
+  // ===== 호남 =====
+  {r:'호남',n:'광주 충장로',sub:'광주 동구 충장로',g:'w',hot:true,pri:2,
+   desc:'호남 최대 보세. 충장로 1~5가 전 구간. 금남로·충장지하상가 연계.',
+   shops:[
+     {n:'로고(LOGO)',a:'광주 동구 충장로 일대',q:'로고스토어 광주 충장로'},
+     {n:'메타(META)',a:'광주 동구 중앙로 160번길 31-14',q:'메타 광주 충장로'},
+     {n:'잉샵(ING SHOP)',a:'광주 동구 불로동 11-3 2층',q:'잉샵 광주 충장로'},
+     {n:'엠플레이그라운드 광주점',a:'광주 동구 충장로 90',q:'엠플레이그라운드 광주'},
+   ],
+   streets:['충장로','금남로','불로동'],
+   note:'대형 보세점 폐업 증가. 소규모·SNS 운영 매장 위주로 재편'},
+
+  {r:'호남',n:'목포 수강동·남교동',sub:'전남 목포시',g:'w',hot:false,pri:5,
+   desc:'목포 구도심 보세. 여성복 중심 소규모.',
+   shops:[
+     {n:'목포 구도심 보세거리',a:'전남 목포시 수강동 일대',q:'목포 수강동 의류'},
+   ],
+   streets:['수강동','남교동'],
+   note:'소규모 상권. 사전 리서치 필수'},
+];
+
+const rOrd=['서울','경인','경기','충청','영남','호남'];
+const gL={w:'여성우세',m:'남성우세',b:'남녀혼합'};
+const gT={w:'tw',m:'tm',b:'tb'};
+const pL={1:'P1 최우선',2:'P2 중요',3:'P3 보통',4:'P4 낮음',5:'P5 최하'};
+
+let cur='all', sortBy='priority', deleted=new Set();
+
+function mq(q){return 'https://map.naver.com/v5/search/'+encodeURIComponent(q);}
+
+function render(){
+  const main=document.getElementById('main');
+  main.innerHTML='';
+  let items=D.filter(d=>!deleted.has(d.n));
+  if(cur==='여성') items=items.filter(d=>d.g==='w');
+  else if(cur==='남성') items=items.filter(d=>d.g==='m');
+  else if(cur==='핵심') items=items.filter(d=>d.hot);
+  else if(cur!=='all') items=items.filter(d=>d.r===cur);
+
+  // sort
+  if(sortBy==='priority') items.sort((a,b)=>a.pri-b.pri||(a.r<b.r?-1:1));
+  else if(sortBy==='region') items.sort((a,b)=>(rOrd.indexOf(a.r)-rOrd.indexOf(b.r))||a.n.localeCompare(b.n,'ko'));
+  else if(sortBy==='gender_w') items.sort((a,b)=>(a.g==='w'?0:1)-(b.g==='w'?0:1)||a.pri-b.pri);
+  else if(sortBy==='gender_m') items.sort((a,b)=>(a.g==='b'||a.g==='m'?0:1)-(b.g==='b'||b.g==='m'?0:1)||a.pri-b.pri);
+  else if(sortBy==='name') items.sort((a,b)=>a.n.localeCompare(b.n,'ko'));
+
+  // stats
+  const s=document.getElementById('stats');
+  const totalShops=items.reduce((a,d)=>a+d.shops.length,0);
+  s.innerHTML=`<span>상권 <strong>${items.length}</strong>개</span><span>샵 주소 <strong>${totalShops}</strong>개</span><span style="color:#aaa">체크하면 삭제 / 복원 버튼으로 되돌리기</span>`;
+
+  if(!items.length){main.innerHTML='<div class="empty">조건에 맞는 상권이 없습니다</div>';return;}
+
+  // group by region if region sort, else flat
+  let groups;
+  if(sortBy==='region'||sortBy==='name'){
+    groups={};
+    rOrd.forEach(r=>{const g=items.filter(d=>d.r===r);if(g.length)groups[r]=g;});
+  } else {
+    // priority grouping
+    groups={'P1 최우선':items.filter(d=>d.pri===1),'P2 중요':items.filter(d=>d.pri===2),'P3 보통':items.filter(d=>d.pri===3),'P4·5 낮음':items.filter(d=>d.pri>=4)};
+  }
+
+  Object.entries(groups).forEach(([label,cards])=>{
+    if(!cards.length) return;
+    const bl=document.createElement('div');
+    bl.className='region-block';
+    let h=`<div class="rtitle">${label} <em>${cards.length}개</em></div><div class="grid">`;
+    cards.forEach(d=>{
+      const shops=d.shops.map(s=>`
+        <div class="shop-row">
+          <div class="sdot"></div>
+          <div class="sinfo">
+            <div class="sname">${s.n}</div>
+            <div class="saddr">${s.a}</div>
+            <a class="mlink" href="${mq(s.q)}" target="_blank">📍 네이버지도</a>
+          </div>
+        </div>`).join('');
+      const sts=d.streets.map(s=>`<span class="stag">${s}</span>`).join('');
+      h+=`<div class="card${d.hot?' hot':''}" id="card_${d.n.replace(/\s/g,'_')}">
+        <input type="checkbox" class="ched" onchange="toggleDone(this,'${d.n.replace(/'/g,"\\'")}')">
+        <div class="pri pri-${d.pri}">${d.pri}</div>
+        <div class="card-inner">
+          <div class="card-header">
+            <div class="card-name">${d.hot?'⭐ ':''}${d.n}</div>
+            <div class="card-loc">${d.sub}</div>
+            <div class="tags">
+              <span class="tag ${gT[d.g]}">${gL[d.g]}</span>
+              ${d.hot?'<span class="tag th">핵심</span>':''}
+              <span class="tag tp">${pL[d.pri]}</span>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="card-desc">${d.desc}</div>
+            <div class="shops-title">실제 샵 · 주소</div>
+            ${shops}
+            <div class="streets">${sts}</div>
+            ${d.note?`<div class="note">${d.note}</div>`:''}
+          </div>
+        </div>
+      </div>`;
+    });
+    h+='</div>';
+    bl.innerHTML=h;
+    main.appendChild(bl);
+  });
+}
+
+function flt(v,btn){
+  cur=v;
+  document.querySelectorAll('.fb').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+  render();
+}
+
+function resort(v){sortBy=v;render();}
+
+function toggleDone(cb,name){
+  const card=cb.closest('.card');
+  if(cb.checked){card.classList.add('done');}
+  else{card.classList.remove('done');}
+}
+
+function deleteDone(){
+  document.querySelectorAll('.card.done').forEach(c=>{
+    const nm=c.id.replace('card_','').replace(/_/g,' ');
+    deleted.add(nm);
+  });
+  render();
+}
+
+function restoreAll(){
+  deleted.clear();
+  render();
+}
+
+render();
+</script>
+</body>
+</html>
